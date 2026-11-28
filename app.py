@@ -126,14 +126,22 @@ BASE_CSS = """
 footer { display: none; }
 .block-container {
   max-width: 560px;
-  padding-top: 1.15rem;
+  padding-top: 2.4rem;
   padding-bottom: 1.2rem;
+}
+[data-testid="stVerticalBlock"]:has(.hero),
+[data-testid="stMarkdown"]:has(.hero) {
+  overflow: visible;
+}
+.hero {
+  padding: 0.4rem 0 0.2rem;
 }
 .hero-title {
   font-size: 36px;
   letter-spacing: -0.045em;
-  line-height: 0.95;
+  line-height: 1.2;
   margin: 0;
+  padding: 0.15rem 0 0.1rem;
   color: #f4f7ff;
   font-weight: 700;
 }
@@ -141,8 +149,9 @@ footer { display: none; }
   letter-spacing: 0.18em;
   text-transform: uppercase;
   font-size: 12px;
+  line-height: 1.5;
   color: #e7c27a;
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 .lede {
   color: #c5d0e4;
@@ -285,17 +294,16 @@ def main():
         st.session_state.celebrate = False
 
     st.markdown(BASE_CSS + f"<style>{board_css(st.session_state)}</style>", unsafe_allow_html=True)
-    intro, action = st.columns([3.3, 1.35], vertical_alignment="center", wrap=False)
-    with intro:
-        st.markdown(
-            """
-            <div class="hero">
-              <p class="kicker">Demo game</p>
-              <div class="hero-title" role="heading" aria-level="1">Orbit Pairs</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        """
+        <div class="hero">
+          <p class="kicker">Demo game</p>
+          <div class="hero-title" role="heading" aria-level="1">Orbit Pairs</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    _, action = st.columns([3.3, 1.35], vertical_alignment="center", wrap=False)
     with action:
         st.button("New deal", key="deal", type="secondary", on_click=on_deal)
     st.markdown(
