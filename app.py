@@ -5,13 +5,30 @@ import time
 
 import streamlit as st
 
-ICONS = ["🌙", "🚀", "☄️", "🛸", "🪐", "👽", "💎", "⭐"]
-PAR = 12
-PERFECT = len(ICONS)
+ICONS = ["🌙", "🚀", "☄️", "🛸", "🪐", "👽", "💎", "⭐", "🌍", "🔭"]
+LEVELS = {
+    "Easy": {"pairs": 6, "columns": 4, "par": 9},
+    "Medium": {"pairs": 8, "columns": 4, "par": 12},
+    "Hard": {"pairs": 10, "columns": 4, "par": 16},
+}
 
 
-def new_deck():
-    deck = ICONS * 2
+def level_of(state):
+    name = state.get("level", "Medium")
+    if name not in LEVELS:
+        name = "Medium"
+    return name, LEVELS[name]
+
+
+def best_table(state):
+    best = state.get("best")
+    if not isinstance(best, dict):
+        best = {name: None for name in LEVELS}
+    return best
+
+
+def new_deck(pairs):
+    deck = ICONS[:pairs] * 2
     random.shuffle(deck)
     return deck
 
@@ -22,9 +39,11 @@ def format_time(seconds):
 
 
 def deal(state):
-    best = state.get("best")
+    name, spec = level_of(state)
+    best = best_table(state)
     clears = state.get("clears", 0)
-    state["deck"] = new_deck()
+    state["level"] = name
+    state["deck"] = new_deck(spec["pairs"])
     state["open"] = []
     state["matched"] = []
     state["moves"] = 0
@@ -69,12 +88,16 @@ def take_card(state, index):
     state["elapsed"] = int(time.monotonic() - state["started"])
     state["celebrate"] = True
     state["clears"] = state.get("clears", 0) + 1
+    name, spec = level_of(state)
     moves = state["moves"]
-    if state["best"] is None or moves < state["best"]:
-        state["best"] = moves
-    if moves == PERFECT:
-        state["note"] = "Perfect sweep — eight moves."
-    elif moves <= PAR:
+    perfect = spec["pairs"]
+    best = best_table(state)
+    if best.get(name) is None or moves < best[name]:
+        best[name] = moves
+    state["best"] = best
+    if moves == perfect:
+        state["note"] = f"Perfect sweep — {perfect} moves."
+    elif moves <= spec["par"]:
         state["note"] = f"Under par. {moves} moves."
     else:
         state["note"] = f"All paired in {moves} moves."
@@ -257,13 +280,15 @@ footer { display: none; }
 
 def render_stats():
     state = st.session_state
+    name, spec = level_of(state)
     pairs = len(state["matched"]) // 2
-    best = "—" if state["best"] is None else str(state["best"])
+    best_value = best_table(state).get(name)
+    best = "—" if best_value is None else str(best_value)
     st.markdown(
         f"""
         <div class="stats">
           <div class="stat"><span>Moves</span><strong>{state["moves"]}</strong></div>
-          <div class="stat"><span>Pairs</span><strong>{pairs}/8</strong></div>
+          <div class="stat"><span>Pairs</span><strong>{pairs}/{spec["pairs"]}</strong></div>
           <div class="stat"><span>Time</span><strong>{format_time(elapsed_seconds(state))}</strong></div>
           <div class="stat"><span>Best</span><strong>{best}</strong></div>
         </div>
@@ -281,12 +306,18 @@ def on_deal():
     deal(st.session_state)
 
 
+def on_level():
+    deal(st.session_state)
+
+
 def on_card(index):
     take_card(st.session_state, index)
 
 
 def main():
     st.set_page_config(page_title="Orbit Pairs", page_icon="🪐", layout="centered")
+    if "level" not in st.session_state:
+        st.session_state.level = "Medium"
     if "deck" not in st.session_state:
         deal(st.session_state)
     if st.session_state.celebrate:
@@ -303,11 +334,20 @@ def main():
         """,
         unsafe_allow_html=True,
     )
-    _, action = st.columns([3.3, 1.35], vertical_alignment="center", wrap=False)
+    _level_name, spec = level_of(st.session_state)
+    choice, action = st.columns([3.3, 1.35], vertical_alignment="bottom", wrap=False)
+    with choice:
+        st.segmented_control(
+            "Difficulty",
+            list(LEVELS),
+            key="level",
+            on_change=on_level,
+            width="stretch",
+        )
     with action:
         st.button("New deal", key="deal", type="secondary", on_click=on_deal)
     st.markdown(
-        '<p class="lede">Match all eight pairs. Par is 12 moves.</p>',
+        f'<p class="lede">{spec["pairs"]} pairs. Par is {spec["par"]} moves.</p>',
         unsafe_allow_html=True,
     )
     live_stats()
@@ -318,10 +358,11 @@ def main():
     )
 
     shown = set(st.session_state.open) | set(st.session_state.matched)
-    for row in range(4):
-        columns = st.columns(4, gap="xsmall", wrap=False)
-        for column in range(4):
-            index = row * 4 + column
+    rows = (len(st.session_state.deck) + spec["columns"] - 1) // spec["columns"]
+    for row in range(rows):
+        columns = st.columns(spec["columns"], gap="xsmall", wrap=False)
+        for column in range(spec["columns"]):
+            index = row * spec["columns"] + column
             face_up = index in shown
             columns[column].button(
                 st.session_state.deck[index] if face_up else "✦",
